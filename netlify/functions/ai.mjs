@@ -21,7 +21,10 @@ const instructions = {
 const MAXTOK = { assistant: 1500, pdf_outline: 1200, pdf_chapter: 2500, product: 900, tool_app: 8192 };
 
 async function checkUser(request) {
-  const SU = process.env.SUPABASE_URL, AK = process.env.SUPABASE_ANON_KEY, SK = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const env = (k) => (process.env[k] || "").replace(/\s+/g, "");
+  let SU = env("SUPABASE_URL").replace(/\/+$/, "");
+  if (SU && !/^https?:\/\//i.test(SU)) SU = "https://" + SU;
+  const AK = env("SUPABASE_ANON_KEY"), SK = env("SUPABASE_SERVICE_ROLE_KEY");
   if (!SU || !AK || !SK) return { error: "Accès non configuré : ajoutez SUPABASE_URL, SUPABASE_ANON_KEY et SUPABASE_SERVICE_ROLE_KEY dans Netlify.", status: 503 };
   const token = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
   if (!token) return { error: "Connexion requise. Ouvrez AI UNIVERSE depuis votre espace de travail.", status: 401 };
@@ -49,10 +52,10 @@ async function checkUser(request) {
 export default async (request) => {
   if (request.method !== "POST") return J({ error: "Méthode non autorisée." }, 405);
 
-  const apiUrl = process.env.AI_API_URL, apiKey = process.env.AI_API_KEY, model = process.env.AI_MODEL;
+  const apiUrl = (process.env.AI_API_URL || "").trim(), apiKey = (process.env.AI_API_KEY || "").trim(), model = (process.env.AI_MODEL || "").trim();
   if (!apiUrl || !apiKey || !model) return J({ error: "Le moteur IA n'est pas encore configuré (AI_API_URL, AI_API_KEY, AI_MODEL dans Netlify)." }, 503);
 
-  const auth = await checkUser(request).catch(() => ({ error: "Vérification de l'accès impossible. Réessayez.", status: 502 }));
+  const auth = await checkUser(request).catch((e) => { console.error("checkUser", e); return { error: "Vérification de l'accès impossible : " + (e && e.message ? e.message : e), status: 502 }; });
   if (auth.error) return J({ error: auth.error }, auth.status);
 
   let body;
